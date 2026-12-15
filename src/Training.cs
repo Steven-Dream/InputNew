@@ -29,10 +29,11 @@ namespace InputNew
             var left = Cell(grid, 0, new StackPanel());
             var right = Cell(grid, 2, new StackPanel());
             var panel = Section(left, "试画区域", "");
-            var target = Put(panel, Cols(78, -1));
+            var target = Put(panel, Cols(70, -1, 6, 94));
             target.Margin = new Thickness(0, 9, 0, 4);
             Cell(target, 0, Text("模拟应用", 13, Muted));
             var field = Cell(target, 1, Field("notepad"));
+            Cell(target, 3, PickTarget(field, false));
             field.ToolTip = "模拟目标程序，填写进程名，如 chrome 或 explorer";
             var info = Put(panel, Text("在下方画一笔", 14, Blue, true));
             info.Margin = new Thickness(0, 4, 0, 10);
@@ -123,7 +124,11 @@ namespace InputNew
                 var results = cfg.Rank(stroke, field.Text).Take(3).ToList();
                 if (results.Count == 0)
                 {
-                    info.Text = stroke.Count == 0 ? "等待绘制" : "笔划过短或该应用已忽略";
+                    info.Text =
+                        stroke.Count == 0 ? "等待绘制"
+                        : Settings.Contains(cfg.Ignore, field.Text) ? "该应用已忽略"
+                        : !cfg.Eligible("手势", field.Text).Any() ? "该应用没有可用手势"
+                        : "笔划过短";
                     info.Foreground = Color(Muted);
                     Put(matches, Text("绘制后，这里会列出最接近的三个动作。", 13, Muted)).Margin =
                         new Thickness(0, 12, 0, 4);
@@ -212,14 +217,39 @@ namespace InputNew
                 refresh();
             });
             slider.ToolTip = "识别不到可调低，容易误触可调高";
-            var clear = Put(panel, Btn("清空画布", () =>
+            var padActions = Put(panel, Row());
+            padActions.Margin = new Thickness(0, 8, 0, 0);
+            var create = AddBtn(
+                padActions,
+                "用这笔新建",
+                () =>
                 {
-                    stroke.Clear();
-                    pad.Children.Clear();
-                    manual = false;
-                    refresh();
-                }));
-            clear.Margin = new Thickness(0, 10, 0, 0);
+                    if (!Matcher.Travelled(stroke, cfg.Distance) || Shape.Encode(stroke) == "")
+                    {
+                        Report("请先在画布上画一笔");
+                        return;
+                    }
+                    Edit(
+                        null,
+                        new Rule
+                        {
+                            Profile = cfg.Profile,
+                            Trigger = Shape.Encode(stroke),
+                            Apps = Settings.Normalize(field.Text),
+                        }
+                    );
+                },
+                true
+            );
+            create.ToolTip = "将画法和模拟应用带入编辑器，保存前可以修改";
+            var clear = AddBtn(padActions, "清空画布", () =>
+            {
+                stroke.Clear();
+                pad.Children.Clear();
+                manual = false;
+                refresh();
+            });
+            clear.Margin = new Thickness(8, 0, 0, 0);
             clear.HorizontalAlignment = HorizontalAlignment.Right;
             clear.Padding = new Thickness(10, 5, 10, 5);
             refresh();

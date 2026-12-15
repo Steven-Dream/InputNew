@@ -1,7 +1,7 @@
 ﻿<Window
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  Title="InputNew  ·  输入自动化  1.2"
+  Title="InputNew  ·  输入自动化  1.3"
   Width="1150"
   Height="794"
   MinWidth="900"
@@ -293,6 +293,17 @@
             VerticalAlignment="Center"
             Margin="0,0,16,0"
             FontSize="13"
+          />
+          <Button
+            Name="Quick"
+            DockPanel.Dock="Right"
+            Padding="10,5"
+            Margin="0,0,18,0"
+            FontSize="12"
+            Foreground="#6050D6"
+            Background="#F0EEFF"
+            BorderBrush="#F0EEFF"
+            Content="快速创建   Ctrl + N"
           />
           <TextBlock Name="Bread" Foreground="#79798F" FontSize="13" VerticalAlignment="Center" />
         </DockPanel>

@@ -14,6 +14,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | src/Main.xaml、App.cs、Gallery.cs | 主窗口、规则管理、图库及冲突判定 |
+| src/QuickActions.cs | 快速创建、窗口选取、应用策略和托盘方案 |
 | src/Editor.cs、Training.cs、Preview.cs | 动作编辑、训练与预览 |
 | src/Core.cs | 配置、默认规则、按键和步骤解析 |
 | src/Shape.cs、Matcher.cs | 轨迹采样和评分 |

@@ -237,7 +237,48 @@ namespace InputNew
                     updateShape();
                 }
             );
-            var reset = Put(draw, Btn("恢复原手势", () =>
+            var brushTools = Put(draw, Row());
+            brushTools.HorizontalAlignment = HorizontalAlignment.Right;
+            var reuse = Put(brushTools, Btn("复用已有轨迹", () => { }));
+            reuse.FontSize = 12;
+            reuse.Margin = new Thickness(0, 6, 8, 0);
+            reuse.Padding = new Thickness(9, 4, 9, 4);
+            reuse.Click += (sender, args) =>
+            {
+                var list = new ContextMenu
+                {
+                    PlacementTarget = reuse,
+                    Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                    MaxHeight = 300,
+                };
+                foreach (
+                    var preset in cfg.Rules.Where(x =>
+                        x.Kind == "手势" && x.Profile == cfg.Profile && x != original
+                    )
+                )
+                {
+                    var item = new MenuItem
+                    {
+                        Header =
+                            preset.Name + "   ·   " + (preset.Apps == "" ? "全局" : preset.Apps),
+                        Icon = Shape.Draw(preset.Trigger, 23),
+                    };
+                    item.Click += (a, b) =>
+                    {
+                        captured = preset.Trigger;
+                        drawPad.Children.Clear();
+                        updateShape();
+                        preview.Text = "已复用轨迹";
+                    };
+                    list.Items.Add(item);
+                }
+                if (list.Items.Count == 0)
+                    list.Items.Add(
+                        new MenuItem { Header = "当前方案没有其他手势", IsEnabled = false }
+                    );
+                list.IsOpen = true;
+            };
+            var reset = Put(brushTools, Btn("恢复原手势", () =>
                 {
                     drawPad.Children.Clear();
                     captured = initial;
@@ -411,16 +452,18 @@ namespace InputNew
             };
             mode();
             Label(panel, "应用范围  ·  留空为全局，用逗号分隔进程名");
-            var appGrid = Put(panel, Cols(-1, 10, 105));
+            var appGrid = Put(panel, Cols(-1, 8, 98, 8, 98));
             var apps = Cell(appGrid, 0, Field(r.Apps));
             Cell(appGrid, 2, Btn("选择程序", () =>
                 {
                     string f = PickExe();
                     if (f != null)
-                        apps.Text = (
-                            apps.Text + ", " + System.IO.Path.GetFileNameWithoutExtension(f)
-                        ).Trim(',', ' ');
+                        apps.Text = Settings.AppendApp(
+                            apps.Text,
+                            System.IO.Path.GetFileNameWithoutExtension(f)
+                        );
                 }));
+            Cell(appGrid, 4, PickTarget(apps, true));
             Label(panel, "备注");
             var note = Put(panel, Field(r.Note));
             var enabled = Check(panel, "启用这条操作", r.Enabled);

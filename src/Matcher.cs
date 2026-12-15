@@ -90,7 +90,17 @@ namespace InputNew
             return 100 * (1 - diff / (Math.PI * N));
         }
 
-        static double CompareOne(Vector[] trace, string id)
+        // The magnitude of the mean unit direction is close to one on a straight stroke.
+        // With only app-specific candidates, an absent straight binding must not turn into an elbow.
+        static double Straightness(Vector[] profile)
+        {
+            var sum = new Vector();
+            foreach (var direction in profile)
+                sum += direction;
+            return sum.Length / profile.Length;
+        }
+
+        static double CompareOne(Vector[] trace, double straightness, string id)
         {
             Vector[][] refs;
             if (!templates.TryGetValue(id, out refs))
@@ -105,6 +115,11 @@ namespace InputNew
             double best = 0;
             foreach (var r in refs)
             {
+                double reference = Straightness(r);
+                // A brief tail can shorten net travel even for a mostly straight input.
+                // Reject missing turns; score a slightly bent input against a straight template normally.
+                if (straightness > .94 && reference < .82)
+                    continue;
                 best = Math.Max(best, Similarity(trace, r, 0));
                 if (id == square)
                     for (int k = 9; k < N; k += 9)
@@ -121,11 +136,12 @@ namespace InputNew
             var hits = new List<Prediction>();
             if (trace == null)
                 return hits;
+            double straightness = Straightness(trace);
             foreach (var rule in rules)
             {
-                double score = CompareOne(trace, rule.Trigger);
+                double score = CompareOne(trace, straightness, rule.Trigger);
                 foreach (string e in rule.Examples)
-                    score = Math.Max(score, CompareOne(trace, e));
+                    score = Math.Max(score, CompareOne(trace, straightness, e));
                 hits.Add(new Prediction { Rule = rule, Score = (int)Math.Round(score) });
             }
             return hits.OrderByDescending(x => x.Score)

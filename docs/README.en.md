@@ -6,6 +6,14 @@ An offline mouse gesture and keyboard automation tool for Windows x64. The deskt
 
 ![Gesture gallery](gallery.png)
 
+## New in 1.3
+
+Press Ctrl + N to create a rule from a template. Drag 选取窗口 onto a visible window to select its process. Use 复用已有轨迹 to reuse a stroke or 用这笔新建 to turn a practice stroke into a rule.
+
+In 应用范围, 忽略应用 disables matching for the listed processes. 仅专属 allows only explicitly scoped rules, without global fallback. Both lists apply across profiles. Right-click the tray icon to switch profiles. Existing 1.2 settings keep their previous behavior unless you opt in.
+
+![Quick creation panel](quick.png)
+
 ## Quick start
 
 1. Extract the Windows x64 release ZIP. Pause other gesture tools and run InputNew.exe.

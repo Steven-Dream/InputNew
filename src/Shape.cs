@@ -20,7 +20,7 @@ namespace InputNew
             var lengths = new double[input.Count];
             for (int i = 1; i < input.Count; i++)
                 lengths[i] = lengths[i - 1] + (input[i] - input[i - 1]).Length;
-            if (lengths.Last() < 4)
+            if (lengths.Last() < 3)
                 return points;
             int k = 1;
             for (int i = 0; i < N; i++)

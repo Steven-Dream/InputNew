@@ -165,11 +165,10 @@ namespace InputNew
             {
                 if (!loading && profile.SelectedItem != null)
                 {
-                    cfg.Profile = (string)profile.SelectedItem;
-                    Save();
-                    Go("全部操作");
+                    ChangeProfile((string)profile.SelectedItem);
                 }
             };
+            Find<Button>("Quick").Click += (a, b) => QuickCreate();
             Find<Button>("Pause").Click += (a, b) => Toggle();
             win.Closing += (a, b) =>
             {
@@ -183,6 +182,17 @@ namespace InputNew
             };
             win.PreviewKeyDown += (a, e) =>
             {
+                if (
+                    e.Key == System.Windows.Input.Key.N
+                    && System.Windows.Input.Keyboard.Modifiers
+                        == System.Windows.Input.ModifierKeys.Control
+                )
+                {
+                    e.Handled = true;
+                    if (!e.IsRepeat)
+                        QuickCreate();
+                    return;
+                }
                 if (e.Key == System.Windows.Input.Key.F1)
                     Go("使用帮助");
                 if (
@@ -217,6 +227,13 @@ namespace InputNew
             };
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("打开 InputNew", null, (a, b) => Open());
+            var profiles = new Forms.ToolStripMenuItem("切换方案");
+            menu.Items.Add(profiles);
+            menu.Opening += (sender, args) =>
+            {
+                profiles.Enabled = !engine.Editing && !engine.Recording && !engine.Busy;
+                FillProfiles(profiles);
+            };
             menu.Items.Add("暂停 / 恢复", null, (a, b) => Toggle());
             menu.Items.Add("立即停止动作", null, (a, b) => engine.Stop());
             menu.Items.Add("退出", null, (a, b) => Exit());
@@ -319,11 +336,7 @@ namespace InputNew
         void RefreshProfiles()
         {
             loading = true;
-            profile.ItemsSource = cfg
-                .Rules.Select(r => r.Profile)
-                .Concat(new[] { "默认", cfg.Profile })
-                .Distinct()
-                .ToArray();
+            profile.ItemsSource = Profiles();
             profile.SelectedItem = cfg.Profile;
             loading = false;
         }
@@ -708,28 +721,8 @@ namespace InputNew
 
         void Groups()
         {
-            Caption("指定应用的操作优先于全局操作，忽略列表优先于两者。");
-            var p = Section(body, "忽略应用", "每个名称对应一个进程，不区分大小写。用逗号分隔。");
-            var t = Put(p, Field(cfg.Ignore));
-            t.TextWrapping = TextWrapping.Wrap;
-            var row = Put(p, Row());
-            row.Margin = new Thickness(0, 12, 0, 0);
-            AddBtn(row, "选择程序", () =>
-            {
-                var f = PickExe();
-                if (f != null)
-                    t.Text = (t.Text + ", " + Path.GetFileNameWithoutExtension(f)).Trim(',', ' ');
-            });
-            AddBtn(
-                row,
-                "保存忽略列表",
-                () =>
-                {
-                    cfg.Ignore = t.Text.Trim();
-                    Save();
-                },
-                true
-            );
+            Caption("忽略优先于专属规则。拖动「选取窗口」到目标程序，再松开鼠标。");
+            ScopePanel();
             foreach (
                 var group in cfg
                     .Rules.Where(x => x.Profile == cfg.Profile && x.Apps != "")
@@ -977,7 +970,12 @@ namespace InputNew
 
         void Help()
         {
-            Caption("InputNew  1.2   ·   Windows x64    /    独立开发    /    离线运行");
+            Section(
+                body,
+                "快速创建与应用范围",
+                "Ctrl + N 新建操作。把「选取窗口」拖到目标程序并松开即可填写进程名。只想启用该程序的专属操作时，在应用范围中选择「仅专属」。右键托盘图标可切换方案。"
+            );
+            Caption("InputNew  1.3   ·   Windows x64    /    独立开发    /    离线运行");
             Section(
                 body,
                 "开始使用",

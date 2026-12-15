@@ -50,6 +50,9 @@ namespace InputNew
             Ignore = "mstsc, vmware, VirtualBoxVM, TeamViewer, AnyDesk",
             Color = "#266BFF",
             Button = "右键";
+
+        // Empty in older configurations, so global fallback remains enabled.
+        public string ExclusiveApps = "";
         public int Threshold = 75;
         public int Distance = 5,
             Hold = 500,
@@ -74,16 +77,33 @@ namespace InputNew
                 .Any(n => Normalize(n) != "" && Normalize(n) == Normalize(app));
         }
 
+        public static string AppendApp(string names, string app)
+        {
+            string normalized = Normalize(app);
+            if (normalized.Length == 0 || Contains(names, normalized))
+                return names;
+            return names.Trim().Length == 0 ? normalized : names.Trim() + ", " + normalized;
+        }
+
+        // Use the same candidates in the live hook, the trainer and the keyboard matcher.
+        public IEnumerable<Rule> Eligible(string kind, string app)
+        {
+            if (Contains(Ignore, app))
+                return Enumerable.Empty<Rule>();
+            bool localOnly = Contains(ExclusiveApps, app);
+            return Rules.Where(x =>
+                x.Enabled
+                && x.Profile == Profile
+                && x.Kind == kind
+                && (x.Apps.Trim() == "" ? !localOnly : Contains(x.Apps, app))
+            );
+        }
+
         public List<Prediction> Rank(List<Point> points, string app)
         {
-            if (Contains(Ignore, app) || !Matcher.Travelled(points, Distance))
+            if (!Matcher.Travelled(points, Distance))
                 return new List<Prediction>();
-            return Matcher.Compare(
-                points,
-                Rules.Where(x =>
-                    x.Enabled && x.Kind == "手势" && x.Profile == Profile && x.For(app)
-                )
-            );
+            return Matcher.Compare(points, Eligible("手势", app));
         }
 
         public Rule Gesture(List<Point> points, string app)
@@ -94,16 +114,8 @@ namespace InputNew
 
         public Rule Match(string kind, string t, string app)
         {
-            if (Contains(Ignore, app))
-                return null;
-            return Rules
-                .Where(x =>
-                    x.Enabled
-                    && x.Profile == Profile
-                    && x.Kind == kind
-                    && x.Trigger == t
-                    && x.For(app)
-                )
+            return Eligible(kind, app)
+                .Where(x => x.Trigger == t)
                 .OrderByDescending(x => x.Apps.Trim() != "")
                 .FirstOrDefault();
         }
@@ -167,6 +179,7 @@ namespace InputNew
                 || Profile == null
                 || Profile.Trim() == ""
                 || Ignore == null
+                || ExclusiveApps == null
                 || Rules == null
                 || Rules.Count > 5000
                 || Distance < 3

@@ -29,6 +29,55 @@ namespace InputNew
         {
             win.Show();
             win.UpdateLayout();
+            QuickCreate();
+            if (engine.Editing)
+                throw new Exception("quick create did not release editing guard");
+            foreach (
+                var template in new[]
+                {
+                    "新建标签页",
+                    "恢复标签页",
+                    "截图",
+                    "窗口置顶",
+                    "左半屏",
+                    "右半屏",
+                }
+            )
+            {
+                var preset = QuickRule(template, "测试");
+                preset.Trigger = "Q";
+                Settings.Validate(preset);
+                if (preset.Profile != "测试" || preset.Name != template)
+                    throw new Exception("template fields");
+            }
+            using (var trayProfiles = new System.Windows.Forms.ToolStripMenuItem())
+            {
+                var clone = cfg.Rules[0].Clone();
+                clone.Profile = "工作";
+                cfg.Rules.Add(clone);
+                FillProfiles(trayProfiles);
+                if (trayProfiles.DropDownItems.Count != 2)
+                    throw new Exception("profile deduplication");
+                trayProfiles.DropDownItems[1].PerformClick();
+                if (cfg.Profile != "工作" || (string)profile.SelectedItem != "工作")
+                    throw new Exception("tray switch");
+                engine.Editing = true;
+                ChangeProfile("默认");
+                engine.Editing = false;
+                if (cfg.Profile != "工作")
+                    throw new Exception("busy profile switch");
+                FillProfiles(trayProfiles);
+                if (
+                    !((System.Windows.Forms.ToolStripMenuItem)trayProfiles.DropDownItems[1]).Checked
+                )
+                    throw new Exception("tray state");
+                ChangeProfile("默认");
+                cfg.Rules.Remove(clone);
+                RefreshProfiles();
+            }
+            Go("应用范围");
+            win.UpdateLayout();
+            Capture("scope");
             foreach (string n in pages)
             {
                 Go(n);
@@ -311,7 +360,8 @@ namespace InputNew
             );
             var old = File.ReadAllText(temp)
                 .Replace("<Threshold>75</Threshold>", "")
-                .Replace("<Examples />", "");
+                .Replace("<Examples />", "")
+                .Replace("<ExclusiveApps />", "");
             var legacy = Path.Combine(Settings.Root, @"tests\legacy.xml");
             File.WriteAllText(legacy, old);
             Check(Settings.Read(legacy).Threshold == 75, "legacy config defaults");
@@ -376,6 +426,15 @@ namespace InputNew
                     var hit = scenario.Gesture(trace, "chrome");
                     if (hit != null && hit.Trigger == intended)
                         current++;
+                    else
+                        log.AppendLine(
+                            "MISS "
+                                + intended
+                                + " sample "
+                                + rep
+                                + " as "
+                                + (hit == null ? "none" : hit.Trigger)
+                        );
                     total++;
                 }
             }
@@ -389,10 +448,7 @@ namespace InputNew
                     + "/"
                     + total
             );
-            Check(
-                current >= previous && current >= total * .94,
-                "synthetic noisy stroke comparison"
-            );
+            Check(current >= previous && current == total, "synthetic noisy stroke comparison");
             var measured = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 500; i++)
                 c.Gesture(cPoints, "chrome");
@@ -425,7 +481,88 @@ namespace InputNew
                 Ruleset.Conflict(c.Rules, c.Rules[0], c.Rules[0]) == null,
                 "editing original allowed"
             );
+            var tiny = Settings.Defaults();
+            tiny.Distance = 3;
+            Check(
+                tiny.Gesture(new List<Point> { new Point(), new Point(3, 0) }, "editor").Trigger
+                    == "R",
+                "minimum configured stroke length"
+            );
+            var scoped = Settings.Defaults();
+            Check(
+                Settings.Read(legacy).ExclusiveApps == ""
+                    && Settings.Read(legacy).Gesture(Matcher.Path("U"), "notepad").Name == "复制",
+                "1.2 settings preserve fallback"
+            );
+            Check(
+                Settings.AppendApp("Chrome.EXE, Edge", "chrome") == "Chrome.EXE, Edge",
+                "picker skips duplicate process names"
+            );
+            Check(
+                Settings.AppendApp("editor", "other.exe") == "editor, other",
+                "picker normalizes executable"
+            );
+            scoped.ExclusiveApps = "Chrome.exe，explorer;notepad";
+            Check(
+                !scoped.Eligible("手势", "NOTEPAD").Any(),
+                "no mouse interception in empty exclusive scope"
+            );
+            Check(
+                scoped.Gesture(Matcher.Path("U"), "explorer").Name == "上级文件夹",
+                "specialized rule still matches"
+            );
+            Check(
+                scoped.Gesture(Matcher.Path("U"), "chrome") == null,
+                "exclusive scope blocks global upstroke"
+            );
+            Check(
+                scoped.Gesture(Matcher.Path("U"), "paint").Name == "复制",
+                "other applications retain global behavior"
+            );
+            scoped.Rules.Add(
+                new Rule
+                {
+                    Kind = "快捷键",
+                    Trigger = "Ctrl+Alt+Y",
+                    Name = "测试",
+                    Value = "Ctrl+A",
+                }
+            );
+            Check(
+                scoped.Match("快捷键", "Ctrl+Alt+Y", "chrome") == null
+                    && scoped.Match("快捷键", "Ctrl+Alt+Y", "paint") != null,
+                "exclusive keyboard filtering"
+            );
+            Check(
+                scoped.Match("文本扩展", ";date", "notepad") == null,
+                "exclusive expansion filtering"
+            );
+            Check(
+                scoped.Gesture(Matcher.Path("UR", 1.8), "chrome").Name == "新建标签页",
+                "unequal elbow remains available in exclusive mode"
+            );
+            var elbow = Shape.Encode(Matcher.Path("UR"));
+            Check(
+                Matcher
+                    .Compare(Matcher.Path("R"), new[] { new Rule { Trigger = elbow } })
+                    .First()
+                    .Score < 50,
+                "straight stroke does not fire a freehand elbow"
+            );
+            scoped.Ignore = "explorer";
+            Check(
+                scoped.Gesture(Matcher.Path("U"), "explorer") == null,
+                "ignore takes precedence over exclusive"
+            );
+            string scopePath = Path.Combine(Settings.Root, @"tests\scope.xml");
+            scoped.Save(scopePath);
+            Check(
+                Settings.Read(scopePath).ExclusiveApps == scoped.ExclusiveApps,
+                "application policy roundtrip"
+            );
             new Desktop(true).Inspect();
+            Check(true, "quick create dialog and six templates validated");
+            Check(true, "tray profile selection, deduplication and edit guard");
             Check(true, "12 pages and rule editors rendered (no input hooks)");
             var probe = new Desktop(true);
             probe.Probe();

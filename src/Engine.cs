@@ -257,14 +257,7 @@ namespace InputNew
                 if (!Native.Safe(target))
                     return false;
                 app = Native.App(target);
-                if (
-                    app == ""
-                    || app == "inputnew"
-                    || Settings.Contains(Config.Ignore, app)
-                    || !Config.Rules.Any(r =>
-                        r.Enabled && r.Profile == Config.Profile && r.Kind == "手势" && r.For(app)
-                    )
-                )
+                if (app == "" || app == "inputnew" || !Config.Eligible("手势", app).Any())
                     return false;
                 flag = m == 516 ? 8 : 32;
                 up = m + 1;
