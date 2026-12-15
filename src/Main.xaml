@@ -1,0 +1,354 @@
+﻿<Window
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="InputNew  ·  输入自动化  1.2"
+  Width="1150"
+  Height="794"
+  MinWidth="900"
+  MinHeight="610"
+  Background="#FAFAFD"
+  FontFamily="Microsoft YaHei UI"
+  FontSize="14"
+  Foreground="#222438"
+  UseLayoutRounding="True"
+  WindowStartupLocation="CenterScreen"
+>
+  <Window.Resources>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Background" Value="Transparent" /><Setter Property="Width" Value="9" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent">
+              <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" />
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb MinHeight="26">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Border Background="#D4D4E2" CornerRadius="3" Margin="2,0" />
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" />
+                </Track.IncreaseRepeatButton>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="Orientation" Value="Horizontal">
+          <Setter Property="Template" Value="{x:Null}" /><Setter Property="Height" Value="0" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="White" /><Setter Property="Foreground" Value="#263959" />
+      <Setter Property="Padding" Value="15,9" /><Setter
+        Property="BorderBrush"
+        Value="#E3E3ED"
+      /><Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border
+              x:Name="B"
+              Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="1"
+              Padding="{TemplateBinding Padding}"
+              CornerRadius="7"
+            >
+              <ContentPresenter
+                VerticalAlignment="Center"
+                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+              />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="B" Property="BorderBrush" Value="#8679EE" /><Setter
+                  TargetName="B"
+                  Property="Opacity"
+                  Value="0.82"
+                />
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="B" Property="Opacity" Value="0.6" />
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="B" Property="Opacity" Value="0.4" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="White" /><Setter
+        Property="BorderBrush"
+        Value="#E3E3ED"
+      /><Setter Property="Padding" Value="10,8" /><Setter
+        Property="VerticalContentAlignment"
+        Value="Center"
+      /><Setter Property="Foreground" Value="#222438" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border
+              Name="Shell"
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6"
+              Background="{TemplateBinding Background}"
+            >
+              <ScrollViewer x:Name="PART_ContentHost" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter TargetName="Shell" Property="BorderBrush" Value="#6856DF" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="MinHeight" Value="36" /><Setter
+        Property="Foreground"
+        Value="#36374A"
+      /><Setter Property="Background" Value="White" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton
+                Focusable="False"
+                IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}"
+                ClickMode="Press"
+              >
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border
+                      Name="Bg"
+                      Background="White"
+                      BorderBrush="#E1E2EC"
+                      BorderThickness="1"
+                      CornerRadius="7"
+                    >
+                      <TextBlock
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Margin="0,0,12,0"
+                        Text="&#xE712;"
+                        FontFamily="Segoe MDL2 Assets"
+                        Foreground="#777792"
+                      />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Bg" Property="BorderBrush" Value="#8979E5" />
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter
+                Content="{TemplateBinding SelectionBoxItem}"
+                VerticalAlignment="Center"
+                Margin="12,0,32,0"
+                IsHitTestVisible="False"
+              />
+              <Popup
+                Name="PART_Popup"
+                Placement="Bottom"
+                IsOpen="{TemplateBinding IsDropDownOpen}"
+                AllowsTransparency="True"
+                Focusable="False"
+              >
+                <Border
+                  Background="White"
+                  Padding="4"
+                  CornerRadius="6"
+                  BorderThickness="1"
+                  BorderBrush="#DCDCE8"
+                  MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}"
+                >
+                  <ScrollViewer MaxHeight="300">
+                    <ItemsPresenter />
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Padding" Value="9,6" />
+    </Style>
+    <Style x:Key="Switch" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand" /><Setter
+        Property="VerticalAlignment"
+        Value="Center"
+      />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border
+              x:Name="Track"
+              Background="#D5D6E2"
+              Width="33"
+              Height="19"
+              CornerRadius="10"
+              HorizontalAlignment="Center"
+            >
+              <Ellipse
+                Name="Thumb"
+                Fill="White"
+                Width="13"
+                Height="13"
+                Margin="3"
+                HorizontalAlignment="Left"
+              />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Track" Property="Background" Value="#6554D9" /><Setter
+                  TargetName="Thumb"
+                  Property="HorizontalAlignment"
+                  Value="Right"
+                />
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Track" Property="Opacity" Value="0.8" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Track" Property="BorderBrush" Value="#4224A5" /><Setter
+                  TargetName="Track"
+                  Property="BorderThickness"
+                  Value="1"
+                />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="VerticalContentAlignment" Value="Center" /><Setter
+        Property="VerticalAlignment"
+        Value="Center"
+      /><Setter Property="Cursor" Value="Hand" />
+    </Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="202" /><ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Border Background="#F3F3F9" BorderBrush="#E7E7F0" BorderThickness="0,0,1,0">
+      <DockPanel Margin="14,0">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="9,21,0,18">
+          <Border Background="#6554D9" Width="35" Height="35" CornerRadius="11">
+            <Path
+              Stroke="White"
+              StrokeThickness="2.6"
+              StrokeLineJoin="Round"
+              StrokeStartLineCap="Round"
+              StrokeEndLineCap="Round"
+              Data="M 7,22 C 12,22 12,9 17,9 C 23,9 12,26 18,26 C 23,26 23,13 28,13"
+            />
+          </Border>
+          <TextBlock
+            Text="InputNew"
+            FontFamily="Segoe UI"
+            FontWeight="Bold"
+            Foreground="#27273C"
+            FontSize="22"
+            Margin="10,1,0,0"
+          />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="10,6,10,17">
+          <Border Height="1" Background="#E2E2ED" Margin="0,0,0,10" />
+          <TextBlock Text="当前方案" FontSize="12" Foreground="#71728B" Margin="0,0,0,9" />
+          <ComboBox Name="Profiles" FontSize="13" />
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Name="Nav" />
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+    <DockPanel Grid.Column="1">
+      <Border DockPanel.Dock="Top" Padding="30,17,30,0">
+        <DockPanel>
+          <Button Name="Pause" DockPanel.Dock="Right" Content="暂停" FontSize="13" Padding="15,6" />
+          <TextBlock
+            DockPanel.Dock="Right"
+            Name="State"
+            Foreground="#008361"
+            VerticalAlignment="Center"
+            Margin="0,0,16,0"
+            FontSize="13"
+          />
+          <TextBlock Name="Bread" Foreground="#79798F" FontSize="13" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+      <Border
+        DockPanel.Dock="Bottom"
+        Padding="30,11"
+        Background="#F5F5FA"
+        BorderBrush="#E7E7F0"
+        BorderThickness="0,1,0,0"
+      >
+        <DockPanel>
+          <TextBlock
+            Text="停止动作   Ctrl + Alt + Shift + F9"
+            Foreground="#637692"
+            FontSize="12"
+            DockPanel.Dock="Right"
+          />
+          <TextBlock
+            Name="Status"
+            Text="就绪   ·   本地运行"
+            FontSize="12"
+            Foreground="#415677"
+            TextTrimming="CharacterEllipsis"
+            Margin="0,0,12,0"
+          />
+        </DockPanel>
+      </Border>
+      <DockPanel Margin="30,13,30,0">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+          <StackPanel
+            DockPanel.Dock="Right"
+            Name="Tools"
+            Orientation="Horizontal"
+            VerticalAlignment="Center"
+          />
+          <StackPanel>
+            <TextBlock Name="Heading" FontSize="27" FontWeight="Bold" /><TextBlock
+              Name="Caption"
+              Foreground="#747589"
+              FontSize="13"
+              Margin="0,6,0,0"
+              TextWrapping="Wrap"
+            />
+          </StackPanel>
+        </DockPanel>
+        <StackPanel Name="Filters" DockPanel.Dock="Top" Margin="0,0,0,12" />
+        <ScrollViewer
+          Name="Scroll"
+          VerticalScrollBarVisibility="Auto"
+          HorizontalScrollBarVisibility="Disabled"
+          Padding="0,0,5,0"
+        >
+          <StackPanel Name="Body" />
+        </ScrollViewer>
+      </DockPanel>
+    </DockPanel>
+  </Grid>
+</Window>
