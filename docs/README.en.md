@@ -2,7 +2,7 @@
 
 An offline mouse gesture and keyboard automation tool for Windows x64. The desktop UI is in Simplified Chinese. InputNew runs on .NET Framework 4.8 and uses a writable folder next to the executable for configuration.
 
-[Download for Windows](https://github.com/overdream-dev/InputNew/releases/latest) · [中文](../README.md) · [MIT](../LICENSE)
+[Download for Windows](https://github.com/Steven-Dream/InputNew/releases/latest) · [中文](../README.md) · [MIT](../LICENSE)
 
 ![Gesture gallery](gallery.png)
 

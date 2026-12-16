@@ -4,7 +4,7 @@
 
 Windows x64 · 中文界面 · .NET Framework 4.8 · MIT
 
-[下载 Windows 便携版](https://github.com/overdream-dev/InputNew/releases/latest) · [使用手册](docs/GUIDE.md) · [English](docs/README.en.md) · [更新记录](CHANGELOG.md)
+[下载 Windows 便携版](https://github.com/Steven-Dream/InputNew/releases/latest) · [使用手册](docs/GUIDE.md) · [English](docs/README.en.md) · [更新记录](CHANGELOG.md)
 
 ![手势图库，紫色轨迹展示手势轮廓，红点标出终点](docs/gallery.png)
 
@@ -27,7 +27,7 @@ Windows x64 · 中文界面 · .NET Framework 4.8 · MIT
 
 ## 试画第一个手势
 
-1. 从 [Releases](https://github.com/overdream-dev/InputNew/releases/latest) 下载名称以 `win-x64.zip` 结尾的压缩包，解压到可写目录，运行 `InputNew.exe`。如有其他手势软件正在运行，请先暂停它。
+1. 从 [Releases](https://github.com/Steven-Dream/InputNew/releases/latest) 下载名称以 `win-x64.zip` 结尾的压缩包，解压到可写目录，运行 `InputNew.exe`。如有其他手势软件正在运行，请先暂停它。
 2. 在「手势训练」中按住鼠标左键或右键，向右上方画一笔。页面只显示匹配结果，不执行动作。
 3. 打开记事本，按住右键向右上方划，松开后窗口会最大化或还原。按住 Ctrl 再按右键可临时跳过手势。
 
@@ -66,7 +66,7 @@ InputNew 在本地处理 Windows 键鼠事件，不需要账号或网络。录�
 在 Windows x64 上使用 PowerShell 和本机 .NET Framework 4.8 编译器，无需还原 NuGet 包。
 
 ```powershell
-git clone https://github.com/overdream-dev/InputNew.git
+git clone https://github.com/Steven-Dream/InputNew.git
 cd InputNew
 .\build.ps1 -Test
 .\dist\InputNew.exe
