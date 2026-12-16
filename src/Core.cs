@@ -108,8 +108,9 @@ namespace InputNew
 
         public Rule Gesture(List<Point> points, string app)
         {
-            var top = Rank(points, app).FirstOrDefault();
-            return top == null || top.Score < Threshold ? null : top.Rule;
+            if (!Matcher.Travelled(points, Distance))
+                return null;
+            return Matcher.Best(points, Eligible("手势", app), Threshold);
         }
 
         public Rule Match(string kind, string t, string app)

@@ -12,20 +12,26 @@ namespace InputNew
     {
         const int N = 32;
 
+        [ThreadStatic]
+        static double[] scratch;
+
         public static List<Point> Sample(List<Point> input)
         {
             var points = new List<Point>();
             if (input == null || input.Count < 2)
                 return points;
-            var lengths = new double[input.Count];
+            // The buffer never escapes this call. Limit retained memory for unusually large imports.
+            if (input.Count <= 8192 && (scratch == null || scratch.Length < input.Count))
+                scratch = new double[Math.Min(8192, Math.Max(input.Count, 256) * 2)];
+            var lengths = input.Count <= 8192 ? scratch : new double[input.Count];
             for (int i = 1; i < input.Count; i++)
                 lengths[i] = lengths[i - 1] + (input[i] - input[i - 1]).Length;
-            if (lengths.Last() < 3)
+            if (lengths[input.Count - 1] < 3)
                 return points;
             int k = 1;
             for (int i = 0; i < N; i++)
             {
-                double t = lengths.Last() * i / (N - 1);
+                double t = lengths[input.Count - 1] * i / (N - 1);
                 while (k < input.Count - 1 && lengths[k] < t)
                     k++;
                 double f = (t - lengths[k - 1]) / Math.Max(1e-9, lengths[k] - lengths[k - 1]);

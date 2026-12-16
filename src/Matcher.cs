@@ -130,6 +130,46 @@ namespace InputNew
 
         static readonly string square = Shape.Square();
 
+        static int Score(Vector[] trace, double straightness, Rule rule)
+        {
+            double score = CompareOne(trace, straightness, rule.Trigger);
+            foreach (string e in rule.Examples)
+                score = Math.Max(score, CompareOne(trace, straightness, e));
+            return (int)Math.Round(score);
+        }
+
+        // Live hints and release only need one result. Keep stable order and
+        // the same application-specific tie break as the training view.
+        internal static Rule Best(List<Point> raw, IEnumerable<Rule> rules, int threshold)
+        {
+            var trace = Profile(raw);
+            if (trace == null)
+                return null;
+            var straightness = Straightness(trace);
+            Rule best = null;
+            int top = threshold - 1;
+            foreach (var rule in rules)
+            {
+                int score = Score(trace, straightness, rule);
+                if (
+                    score > top
+                    || (
+                        score == top
+                        && best != null
+                        && best.Apps.Trim() == ""
+                        && rule.Apps.Trim() != ""
+                    )
+                )
+                {
+                    best = rule;
+                    top = score;
+                    if (top == 100 && best.Apps.Trim() != "")
+                        break;
+                }
+            }
+            return best;
+        }
+
         public static List<Prediction> Compare(List<Point> raw, IEnumerable<Rule> rules)
         {
             var trace = Profile(raw);
@@ -139,10 +179,7 @@ namespace InputNew
             double straightness = Straightness(trace);
             foreach (var rule in rules)
             {
-                double score = CompareOne(trace, straightness, rule.Trigger);
-                foreach (string e in rule.Examples)
-                    score = Math.Max(score, CompareOne(trace, straightness, e));
-                hits.Add(new Prediction { Rule = rule, Score = (int)Math.Round(score) });
+                hits.Add(new Prediction { Rule = rule, Score = Score(trace, straightness, rule) });
             }
             return hits.OrderByDescending(x => x.Score)
                 .ThenByDescending(x => x.Rule.Apps.Trim() != "")

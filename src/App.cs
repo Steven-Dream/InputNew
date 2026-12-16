@@ -945,7 +945,7 @@ namespace InputNew
                 "快速创建与应用范围",
                 "Ctrl + N 新建操作。把「选取窗口」拖到目标程序并松开即可填写进程名。只想启用该程序的专属操作时，在应用范围中选择「仅专属」。右键托盘图标可切换方案。"
             );
-            Caption("InputNew  1.3.1   ·   Windows x64    /    独立开发    /    离线运行");
+            Caption("InputNew  1.3.2   ·   Windows x64    /    独立开发    /    离线运行");
             Section(
                 body,
                 "开始使用",

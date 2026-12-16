@@ -225,7 +225,7 @@ namespace InputNew
             };
             Put(host, Box(canvas, "#F7F6FD", 3, 0));
             var points = new List<Point>();
-            Polyline line = null;
+            TrailLayer line = null;
             canvas.Background = DotGrid();
 
             canvas.MouseDown += (o, e) =>
@@ -240,16 +240,9 @@ namespace InputNew
                 points.Add(pt);
                 line = Put(
                     canvas,
-                    new Polyline
-                    {
-                        Stroke = Color(Blue),
-                        StrokeThickness = 4,
-                        StrokeLineJoin = PenLineJoin.Round,
-                        StrokeStartLineCap = PenLineCap.Round,
-                        StrokeEndLineCap = PenLineCap.Round,
-                    }
+                    new TrailLayer { Width = canvas.ActualWidth, Height = canvas.ActualHeight }
                 );
-                line.Points.Add(pt);
+                line.Begin(Color(Blue), 4);
                 var dot = Put(
                     canvas,
                     new Ellipse
@@ -264,13 +257,13 @@ namespace InputNew
             };
             canvas.MouseMove += (o, e) =>
             {
-                if (canvas.IsMouseCaptured && points.Count < 4096)
+                if (canvas.IsMouseCaptured)
                 {
                     var p = e.GetPosition(canvas);
                     if ((p - points.Last()).Length > 2)
                     {
-                        line.Points.Add(p);
-                        points.Add(p);
+                        Engine.AppendPoint(ref points, p);
+                        line.Append(points, 1, 0, 0);
                     }
                 }
             };
@@ -281,7 +274,7 @@ namespace InputNew
                     e.Handled = true;
                     canvas.ReleaseMouseCapture();
                     points.Add(e.GetPosition(canvas));
-                    line.Points.Add(points.Last());
+                    line.Append(points, 1, 0, 0);
                     var end = Put(
                         canvas,
                         new Ellipse
@@ -304,11 +297,93 @@ namespace InputNew
         }
     }
 
+    // Keep finished chunks in the visual tree. Only the last partial chunk
+    // needs rebuilding as more samples arrive.
+    sealed class TrailLayer : FrameworkElement
+    {
+        const int Segments = 48;
+        readonly VisualCollection chunks;
+        Pen pen;
+        List<Point> source;
+        int consumed;
+
+        public TrailLayer()
+        {
+            chunks = new VisualCollection(this);
+            IsHitTestVisible = false;
+        }
+
+        protected override int VisualChildrenCount
+        {
+            get { return chunks.Count; }
+        }
+
+        protected override Visual GetVisualChild(int index)
+        {
+            return chunks[index];
+        }
+
+        internal void Reset()
+        {
+            chunks.Clear();
+            consumed = 0;
+            source = null;
+        }
+
+        internal void Begin(Brush brush, double width)
+        {
+            Reset();
+            pen = new Pen(brush, width)
+            {
+                LineJoin = PenLineJoin.Round,
+                StartLineCap = PenLineCap.Round,
+                EndLineCap = PenLineCap.Round,
+            };
+            pen.Freeze();
+        }
+
+        internal void Append(List<Point> pts, double scale, double left, double top)
+        {
+            if (source != pts || consumed > pts.Count)
+            {
+                Reset();
+                source = pts;
+            }
+            if (pts.Count < 2 || consumed == pts.Count)
+                return;
+            int block = Math.Max(0, consumed - 1) / Segments;
+            for (int start = block * Segments; start < pts.Count - 1; start += Segments, block++)
+            {
+                var visual =
+                    block < chunks.Count ? (DrawingVisual)chunks[block] : new DrawingVisual();
+                if (block == chunks.Count)
+                    chunks.Add(visual);
+                var geometry = new StreamGeometry();
+                using (var ctx = geometry.Open())
+                {
+                    var p = pts[start];
+                    ctx.BeginFigure(new Point(p.X * scale - left, p.Y * scale - top), false, false);
+                    int end = Math.Min(start + Segments, pts.Count - 1);
+                    for (int i = start + 1; i <= end; i++)
+                    {
+                        p = pts[i];
+                        ctx.LineTo(new Point(p.X * scale - left, p.Y * scale - top), true, true);
+                    }
+                }
+                geometry.Freeze();
+                using (var dc = visual.RenderOpen())
+                    dc.DrawGeometry(null, pen, geometry);
+            }
+            consumed = pts.Count;
+        }
+    }
+
     class Trail : Visuals
     {
         Window w;
         Canvas canvas;
-        Polyline line;
+        TrailLayer line;
+        readonly TranslateTransform offset = new TranslateTransform();
         Border badge;
         TextBlock label;
         double scale;
@@ -323,8 +398,11 @@ namespace InputNew
         {
             if (hide || (!s.Trail && !s.Hint))
             {
-                if (w != null)
+                if (w != null && w.IsVisible)
+                {
                     w.Hide();
+                    line.Reset();
+                }
                 return;
             }
             if (w == null)
@@ -348,18 +426,11 @@ namespace InputNew
                     IntPtr h = new WindowInteropHelper(w).Handle;
                     Native.SetWindowLong(h, -20, Native.GetWindowLong(h, -20) | 0x080000a0);
                 };
-                line = Put(
-                    canvas,
-                    new Polyline
-                    {
-                        StrokeStartLineCap = PenLineCap.Round,
-                        StrokeEndLineCap = PenLineCap.Round,
-                        StrokeLineJoin = PenLineJoin.Round,
-                    }
-                );
+                line = Put(canvas, new TrailLayer());
                 label = Text("", 15, White, true);
                 badge = Put(canvas, Box(label, Ink, 10, 0));
                 badge.BorderThickness = new Thickness(0);
+                badge.RenderTransform = offset;
             }
             if (!w.IsVisible)
             {
@@ -367,25 +438,31 @@ namespace InputNew
                 w.Top = SystemParameters.VirtualScreenTop;
                 w.Width = SystemParameters.VirtualScreenWidth;
                 w.Height = SystemParameters.VirtualScreenHeight;
-                line.Stroke = Color(s.Color);
-                line.StrokeThickness = s.Width;
+                line.Width = w.Width;
+                line.Height = w.Height;
+                line.Begin(Color(s.Color), s.Width);
                 w.Show();
                 scale = PresentationSource.FromVisual(w).CompositionTarget.TransformFromDevice.M11;
             }
-            line.Visibility = s.Trail ? Visibility.Visible : Visibility.Hidden;
             if (s.Trail)
-                line.Points = new PointCollection(
-                    pts.Select(p => new Point(p.X * scale - w.Left, p.Y * scale - w.Top))
-                );
-            badge.Visibility = s.Hint && hint.Length > 0 ? Visibility.Visible : Visibility.Hidden;
-            label.Text = hint;
-            Point last = pts.Last();
-            badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            Canvas.SetLeft(
-                badge,
+                line.Append(pts, scale, w.Left, w.Top);
+            if (!s.Hint || string.IsNullOrEmpty(hint))
+            {
+                badge.Visibility = Visibility.Hidden;
+                return;
+            }
+            if (label.Text != hint || badge.Visibility != Visibility.Visible)
+            {
+                label.Text = hint;
+                badge.Visibility = Visibility.Visible;
+                badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            }
+            Point last = pts[pts.Count - 1];
+            offset.X = Math.Max(
+                0,
                 Math.Min(w.Width - badge.DesiredSize.Width, last.X * scale - w.Left + 22)
             );
-            Canvas.SetTop(badge, Math.Max(0, last.Y * scale - w.Top - 58));
+            offset.Y = Math.Max(0, last.Y * scale - w.Top - 58);
         }
     }
 }

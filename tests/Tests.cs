@@ -166,8 +166,57 @@ namespace InputNew
             return Stroke.Recognize(v, 5);
         }
 
+        static void CheckTrail()
+        {
+            var layer = new TrailLayer { Width = 128, Height = 32 };
+            layer.Begin(Brushes.Blue, 4);
+            var samples = new List<Point>();
+            for (int i = 0; i <= 48; i++)
+                samples.Add(new Point(i * 2 - 32, 32));
+            layer.Append(samples, .5, -20, 0);
+            var first = VisualTreeHelper.GetChild(layer, 0);
+            for (int i = 49; i <= 110; i++)
+            {
+                samples.Add(new Point(i * 2 - 32, 32));
+                layer.Append(samples, .5, -20, 0);
+            }
+            Check(
+                VisualTreeHelper.GetChildrenCount(layer) == 3
+                    && VisualTreeHelper.GetChild(layer, 0) == first,
+                "completed trail chunks retained"
+            );
+            layer.Measure(new Size(128, 32));
+            layer.Arrange(new Rect(0, 0, 128, 32));
+            var image = new RenderTargetBitmap(128, 32, 96, 96, PixelFormats.Pbgra32);
+            image.Render(layer);
+            var pixels = new byte[128 * 4];
+            image.CopyPixels(new Int32Rect(0, 16, 128, 1), pixels, pixels.Length, 0);
+            Check(
+                Enumerable.Range(4, 111).All(i => pixels[i * 4 + 3] > 240),
+                "no gaps across scaled trail seams"
+            );
+            var longer = new List<Point>();
+            for (int i = 0; i < 12000; i++)
+                Engine.AppendPoint(ref longer, new Point(i, 16));
+            Check(
+                longer.Count <= 4096
+                    && longer[0].X == 0
+                    && longer[longer.Count - 1024].X == 10976
+                    && longer.Last().X == 11999,
+                "continuous tail after multiple sample limits"
+            );
+            layer.Append(longer, 1, 0, 0);
+            Check(
+                VisualTreeHelper.GetDescendantBounds(layer).Right >= 11999,
+                "redraw after resampling"
+            );
+            layer.Reset();
+            Check(VisualTreeHelper.GetChildrenCount(layer) == 0, "trail cleanup");
+        }
+
         public static void Run()
         {
+            CheckTrail();
             Check(StrokeOf(1, 1, 2, 3) == "", "click threshold");
             Check(StrokeOf(0, 0, 50, -49) == "E", "diagonal");
             Check(StrokeOf(0, 0, 1, -12, 0, -82, 51, -80) == "UR", "corner");
@@ -396,6 +445,7 @@ namespace InputNew
                 ),
                 "direction template identity"
             );
+            int sameWinner = 0;
             int previous = 0,
                 current = 0,
                 total = 0;
@@ -432,6 +482,9 @@ namespace InputNew
                     if (Stroke.Recognize(trace, 5) == intended)
                         previous++;
                     var hit = scenario.Gesture(trace, "chrome");
+                    var top = scenario.Rank(trace, "chrome").FirstOrDefault();
+                    if (hit == (top == null || top.Score < scenario.Threshold ? null : top.Rule))
+                        sameWinner++;
                     if (hit != null && hit.Trigger == intended)
                         current++;
                     else
@@ -456,6 +509,7 @@ namespace InputNew
                     + "/"
                     + total
             );
+            Check(sameWinner == total, "best match agrees with full ranking");
             Check(current >= previous && current == total, "synthetic noisy stroke comparison");
             var measured = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 500; i++)

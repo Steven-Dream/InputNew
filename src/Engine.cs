@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace InputNew
@@ -33,7 +34,13 @@ namespace InputNew
             Interval = TimeSpan.FromMilliseconds(16),
         };
         readonly Stopwatch clock = Stopwatch.StartNew();
-        readonly List<Point> points = new List<Point>();
+        List<Point> points = new List<Point>(256);
+        Rule[] candidates;
+        bool rendering,
+            pendingHint;
+        string hint = "";
+        long lastFrame,
+            lastHint;
         readonly HashSet<int> swallowed = new HashSet<int>();
         readonly IntPtr eat = new IntPtr(1);
         Native.Callback mouse,
@@ -75,13 +82,77 @@ namespace InputNew
                 Dispose();
                 throw new Exception("无法启动全局输入，请检查 Windows 权限。");
             }
-            timer.Start();
+        }
+
+        internal static void AppendPoint(ref List<Point> samples, Point p)
+        {
+            // Keep the start and the latest 1024 samples at full precision.
+            // A new list also tells the renderer to rebuild the simplified prefix.
+            if (samples.Count >= 4096)
+            {
+                var reduced = new List<Point>(4096);
+                int split = samples.Count - 1024;
+                for (int i = 0; i < split; i += 2)
+                    reduced.Add(samples[i]);
+                for (int i = split; i < samples.Count; i++)
+                    reduced.Add(samples[i]);
+                samples = reduced;
+            }
+            samples.Add(p);
+        }
+
+        void EndFrames()
+        {
+            if (rendering)
+                CompositionTarget.Rendering -= OnFrame;
+            rendering = pendingHint = dirty = false;
+            candidates = null;
+            hint = "";
+            if (!Recording)
+                timer.Stop();
+        }
+
+        void OnFrame(object sender, EventArgs args)
+        {
+            if (drawing && moved)
+                DrawFrame(clock.ElapsedMilliseconds);
+        }
+
+        void DrawFrame(long now)
+        {
+            if (!dirty && !pendingHint)
+            {
+                if (rendering && now - lastMove >= 120)
+                {
+                    CompositionTarget.Rendering -= OnFrame;
+                    rendering = false;
+                }
+                return;
+            }
+            lastFrame = now;
+            bool paint = dirty;
+            dirty = false;
+            if (pendingHint && now - lastHint >= 32)
+            {
+                pendingHint = false;
+                lastHint = now;
+                if (candidates == null)
+                    candidates = Config.Eligible("手势", app).ToArray();
+                var rule = Matcher.Best(points, candidates, Config.Threshold);
+                string next = rule == null ? "" : rule.Name;
+                paint |= next != hint;
+                hint = next;
+            }
+            if (paint)
+                Paint(points, hint, false);
         }
 
         public void Stop()
         {
             epoch++;
             prefix = "";
+            timer.Stop();
+            EndFrames();
             if (drawing)
             {
                 drawing = false;
@@ -97,6 +168,7 @@ namespace InputNew
         public void Dispose()
         {
             timer.Stop();
+            EndFrames();
             epoch++;
             if (mh != IntPtr.Zero)
                 Native.UnhookWindowsHookEx(mh);
@@ -123,10 +195,15 @@ namespace InputNew
                 Post(Finish);
             }
             if (!drawing)
+            {
+                if (!Recording)
+                    timer.Stop();
                 return;
+            }
             if (!moved && clock.ElapsedMilliseconds - lastMove >= Config.Hold)
             {
                 drawing = false;
+                EndFrames();
                 try
                 {
                     Native.Button(flag);
@@ -137,12 +214,9 @@ namespace InputNew
                 }
                 return;
             }
-            if (dirty && moved)
-            {
-                dirty = false;
-                var rule = Config.Gesture(points, app);
-                Paint(points, rule == null ? "" : rule.Name, false);
-            }
+            // When WPF has no visible windows it may not raise a rendering event.
+            if (moved && (dirty || pendingHint) && clock.ElapsedMilliseconds - lastFrame >= 32)
+                DrawFrame(clock.ElapsedMilliseconds);
         }
 
         public void Record()
@@ -152,6 +226,7 @@ namespace InputNew
             Macro.Clear();
             recordStart = lastEvent = clock.ElapsedMilliseconds;
             Recording = true;
+            timer.Start();
         }
 
         void Add(string line, long started = 0)
@@ -172,16 +247,32 @@ namespace InputNew
 
         IntPtr OnMouse(int code, IntPtr msg, IntPtr data)
         {
-            if (code >= 0 && !ProbeOnly)
+            if (code >= 0 && !ProbeOnly && (drawing || (int)msg != 512))
                 try
                 {
-                    var x = (Native.Mouse)Marshal.PtrToStructure(data, typeof(Native.Mouse));
+                    Native.Mouse x;
+                    if ((int)msg == 512)
+                    {
+                        // WM_MOUSEMOVE only needs POINT and flags from MSLLHOOKSTRUCT.
+                        x = new Native.Mouse();
+                        x.pt.x = Marshal.ReadInt32(data);
+                        x.pt.y = Marshal.ReadInt32(data, 4);
+                        x.flags = Marshal.ReadInt32(data, 12);
+                    }
+                    else
+                        x = (Native.Mouse)Marshal.PtrToStructure(data, typeof(Native.Mouse));
                     if ((x.flags & 1) == 0 && HandleMouse((int)msg, x))
                         return eat;
                 }
                 catch (Exception e)
                 {
                     drawing = false;
+                    EndFrames();
+                    Post(() =>
+                    {
+                        if (!drawing)
+                            Paint(null, "", true);
+                    });
                     Error(e);
                 }
             return Native.CallNextHookEx(mh, code, msg, data);
@@ -257,7 +348,9 @@ namespace InputNew
                 if (!Native.Safe(target))
                     return false;
                 app = Native.App(target);
-                if (app == "" || app == "inputnew" || !Config.Eligible("手势", app).Any())
+                if (app == "" || app == "inputnew")
+                    return false;
+                if (!Config.Eligible("手势", app).Any())
                     return false;
                 flag = m == 516 ? 8 : 32;
                 up = m + 1;
@@ -266,24 +359,48 @@ namespace InputNew
                 lastMove = clock.ElapsedMilliseconds;
                 drawing = true;
                 moved = dirty = false;
+                lastHint = -32;
+                timer.Start();
                 return true;
             }
             if (m == 512)
             {
-                if ((p - points.Last()).Length >= 2)
+                if ((p - points[points.Count - 1]).LengthSquared >= 4)
                 {
-                    if (points.Count < 4096)
-                        points.Add(p);
+                    AppendPoint(ref points, p);
                     lastMove = clock.ElapsedMilliseconds;
-                    if ((p - points[0]).Length >= Config.Distance)
+                    if (
+                        !moved
+                        && (p - points[0]).LengthSquared >= Config.Distance * Config.Distance
+                    )
                         moved = true;
-                    dirty = true;
+                    if (moved && (Config.Trail || Config.Hint))
+                    {
+                        dirty = true;
+                        pendingHint = Config.Hint;
+                        if (!rendering)
+                        {
+                            rendering = true;
+                            lastFrame = lastMove;
+                            CompositionTarget.Rendering += OnFrame;
+                            // Bootstrap a hidden tray window outside the mouse callback.
+                            dispatcher.BeginInvoke(
+                                DispatcherPriority.Render,
+                                new Action(() =>
+                                {
+                                    if (drawing && moved && dirty)
+                                        DrawFrame(clock.ElapsedMilliseconds);
+                                })
+                            );
+                        }
+                    }
                 }
                 return false;
             }
             if (m == up)
             {
                 drawing = false;
+                EndFrames();
                 if (!moved && (p - points[0]).Length < Config.Distance)
                 {
                     int f = flag;
@@ -301,13 +418,14 @@ namespace InputNew
                     return true;
                 }
                 points.Add(p);
-                var finished = new List<Point>(points);
+                var finished = points;
+                points = new List<Point>(256);
                 string process = app;
                 int generation = epoch;
                 IntPtr h = target;
                 Post(() =>
                 {
-                    if (!drawing)
+                    if (!drawing || !moved)
                         Paint(null, "", true);
                     if (generation != epoch || Paused || Editing)
                         return;
