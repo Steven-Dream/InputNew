@@ -75,6 +75,14 @@ namespace InputNew
                 cfg.Rules.Remove(clone);
                 RefreshProfiles();
             }
+            Go("常规设置");
+            win.UpdateLayout();
+            var panel = body.Children[0] as System.Windows.Controls.Border;
+            var card = panel == null ? null : panel.Child as System.Windows.Controls.StackPanel;
+            if (card == null || !card.Children.OfType<System.Windows.Controls.TextBlock>()
+                .Any(x => x.Name == "StartupState" && x.Text == "未注册"))
+                throw new Exception("Startup entry is missing from the first settings panel");
+            Capture("options");
             Go("应用范围");
             win.UpdateLayout();
             Capture("scope");
@@ -560,7 +568,44 @@ namespace InputNew
                 Settings.Read(scopePath).ExclusiveApps == scoped.ExclusiveApps,
                 "application policy roundtrip"
             );
+            var exe = @"D:\My Apps\InputNew.exe";
+            var cmd = StartupEntry.Command(exe);
+            Check(
+                cmd == "\"D:\\My Apps\\InputNew.exe\" --tray",
+                "startup path quoted with tray argument"
+            );
+            Check(
+                StartupEntry.Classify(null, false, false, exe) == StartupEntry.State.Absent,
+                "no startup by default"
+            );
+            Check(
+                StartupEntry.Classify(cmd, false, false, exe) == StartupEntry.State.Current,
+                "current user registration"
+            );
+            Check(
+                StartupEntry.Classify(cmd, true, true, exe) == StartupEntry.State.Duplicate,
+                "legacy duplicate detected"
+            );
+            Check(
+                StartupEntry.Classify(null, true, true, exe) == StartupEntry.State.Legacy,
+                "legacy shortcut supported"
+            );
+            Check(
+                StartupEntry.Classify(null, true, false, exe) == StartupEntry.State.Foreign,
+                "protect other shortcut"
+            );
+            Check(
+                StartupEntry.Classify(cmd + " --extra", false, false, exe)
+                    == StartupEntry.State.Foreign,
+                "protect nonstandard command"
+            );
+            Check(
+                StartupEntry.Classify(cmd, false, false, @"E:\InputNew.exe")
+                    == StartupEntry.State.Foreign,
+                "protect another installation"
+            );
             new Desktop(true).Inspect();
+            Check(true, "startup controls visible in first settings panel");
             Check(true, "quick create dialog and six templates validated");
             Check(true, "tray profile selection, deduplication and edit guard");
             Check(true, "12 pages and rule editors rendered (no input hooks)");

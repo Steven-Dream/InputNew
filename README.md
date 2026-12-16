@@ -8,6 +8,10 @@ Windows x64 · 中文界面 · .NET Framework 4.8 · MIT
 
 ![手势图库，紫色轨迹展示手势轮廓，红点标出终点](docs/gallery.png)
 
+## 1.3.1 登录启动
+
+在「常规设置」顶部点击「注册启动项」，即可在 Windows 任务管理器的「启动应用」中管理 InputNew。默认不注册，启用后登录时在托盘运行。
+
 ## 1.3 新功能
 
 按 **Ctrl + N** 打开快速创建，选一个常用动作，再画手势或录入快捷键。也可以在训练页点「用这笔新建」，把刚才的笔划和应用带到编辑器。
@@ -72,6 +76,6 @@ cd InputNew
 .\dist\InputNew.exe
 ```
 
-`-Test` 需要交互式 Windows 桌面。测试输出位于 `dist/tests/`。使用 `.\build.ps1 -Package` 运行检查并生成便携版 ZIP 与 SHA-256 校验文件。
+`-Test` 需要交互式 Windows 桌面。测试输出位于 `dist/tests/`。使用 `.\build.ps1 -Package` 运行检查并生成便携版 ZIP 与 SHA-256 校验文件。打包时会验证归档内容。使用 `.\build.ps1 -VerifyPackage` 可复核已有 ZIP 与当前 dist 中的程序及项目文档是否一致。
 
 参见[贡献指南](CONTRIBUTING.md)和[安全说明](SECURITY.md)。项目使用 [MIT 许可证](LICENSE)。

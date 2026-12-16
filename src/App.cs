@@ -90,6 +90,8 @@ namespace InputNew
                 {
                     if (!first)
                     {
+                        if (args.Contains("--tray"))
+                            return 0;
                         MessageBox.Show("InputNew 已在运行，双击托盘图标可打开。", "InputNew");
                         return 0;
                     }
@@ -769,6 +771,7 @@ namespace InputNew
         void Options()
         {
             Caption("调整输入方式、轨迹和启动行为。");
+            StartupPanel();
             var p = Section(body, "输入与轨迹", "按住不移动超过等待时间后，将恢复原本的鼠标拖动。");
             var grid = Put(p, Cols(-1, -1, -1, -1));
             Func<int, string, StackPanel> col = (i, s) =>
@@ -812,12 +815,6 @@ namespace InputNew
             );
             var exp = Check(q, "启用文本扩展", cfg.Expansion);
             var close = Check(q, "关闭窗口时最小化到托盘", cfg.CloseToTray);
-            string startup = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.Startup),
-                "InputNew.lnk"
-            );
-            bool exists = File.Exists(startup);
-            var auto = Check(q, "登录 Windows 后运行（在启动文件夹创建快捷方式）", exists);
             AddBtn(
                 tools,
                 "保存设置",
@@ -845,33 +842,6 @@ namespace InputNew
                         )
                     )
                         throw new Exception("颜色格式为 #RRGGBB");
-                    if (auto.IsChecked != exists && !test)
-                    {
-                        dynamic shell = Activator.CreateInstance(
-                            Type.GetTypeFromProgID("WScript.Shell")
-                        );
-                        dynamic link = shell.CreateShortcut(startup);
-                        string exe = Assembly.GetExecutingAssembly().Location;
-                        if (
-                            File.Exists(startup)
-                            && !String.Equals(
-                                (string)link.TargetPath,
-                                exe,
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                        )
-                            throw new Exception("存在同名启动项，请先核对。");
-                        if (auto.IsChecked == true)
-                        {
-                            link.TargetPath = exe;
-                            link.Arguments = "--tray";
-                            link.WorkingDirectory = Settings.Root;
-                            link.Save();
-                        }
-                        else if (File.Exists(startup))
-                            File.Delete(startup);
-                        exists = auto.IsChecked == true;
-                    }
                     cfg.Distance = d;
                     cfg.Hold = h;
                     cfg.Width = w;
@@ -975,7 +945,7 @@ namespace InputNew
                 "快速创建与应用范围",
                 "Ctrl + N 新建操作。把「选取窗口」拖到目标程序并松开即可填写进程名。只想启用该程序的专属操作时，在应用范围中选择「仅专属」。右键托盘图标可切换方案。"
             );
-            Caption("InputNew  1.3   ·   Windows x64    /    独立开发    /    离线运行");
+            Caption("InputNew  1.3.1   ·   Windows x64    /    独立开发    /    离线运行");
             Section(
                 body,
                 "开始使用",
